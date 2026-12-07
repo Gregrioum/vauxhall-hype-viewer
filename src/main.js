@@ -112,7 +112,7 @@ const STUDIO_PROFILES = {
     saturation: 1.0,
     fresnelMode: 0.0, // v1 exact Blender Layer Weight curve
     materials: {
-      'METALLIC CARPAINT - columbia blue': {
+      Paint_ColumbiaBlue: {
         base: [0.14, 0.15, 0.17],
         highlight: [0.88, 0.91, 0.96],
         metalness: 0.92,
@@ -121,38 +121,38 @@ const STUDIO_PROFILES = {
         clearcoatRoughness: 0.045,
         envMapIntensity: 1.0,
       },
-      'SATIN METALLIC CARPAINT - lava': {
+      Paint_Lava_Satin: {
         base: [0.3419, 0.0123, 0.0024],
-        highlight: [0.82, 0.86, 0.92],
+        highlight: [0.68, 0.035, 0.008],
         metalness: 0.93,
         roughness: 0.26,
         clearcoat: 0.8,
         clearcoatRoughness: 0.045,
         envMapIntensity: 1.0,
       },
-      'HYPE_METALLIC CARPAINT - grey': {
+      Wheel_Grey_Metallic: {
         color: [0.76, 0.79, 0.84],
         metalness: 1.0,
         roughness: 0.15,
         envMapIntensity: 1.0,
       },
-      'SATIN METALLIC CARPAINT - anthracite': {
+      Paint_Anthracite_Satin: {
         color: [0.01, 0.011, 0.014],
         metalness: 0.55,
         roughness: 0.28,
         envMapIntensity: 1.0,
       },
-      'GLASS - windshield': {
+      Glass_Canopy_Tinted: {
         color: [0.0004, 0.0006, 0.001], // 97.5% linear opacity (true ~95-98% dark tint after sRGB gamma)
         metalness: 0.1,
         roughness: 0.022,
         opacity: 0.975,
         envMapIntensity: 1.0,
       },
-      'odi_LIGHT_front_v1.1': {
+      Light_Front_LED: {
         emissiveIntensity: 3.8,
       },
-      'odi_LIGHT_rear_v1.1': {
+      Light_Rear_LED: {
         emissiveColor: [1.0, 0.005, 0.0],
         emissiveIntensity: 0.45, // Calm standby running light when flaps are closed
       },
@@ -175,7 +175,7 @@ const STUDIO_PROFILES = {
     saturation: 1.03,
     fresnelMode: 1.0, // Light Studio sculpted metallic flop
     materials: {
-      'METALLIC CARPAINT - columbia blue': {
+      Paint_ColumbiaBlue: {
         base: [0.18, 0.23, 0.32],
         highlight: [0.89, 0.93, 0.99],
         metalness: 0.9,
@@ -184,38 +184,38 @@ const STUDIO_PROFILES = {
         clearcoatRoughness: 0.03,
         envMapIntensity: 1.15,
       },
-      'SATIN METALLIC CARPAINT - lava': {
+      Paint_Lava_Satin: {
         base: [0.31, 0.011, 0.002],
-        highlight: [0.86, 0.48, 0.38],
+        highlight: [0.62, 0.032, 0.008],
         metalness: 0.9,
         roughness: 0.22,
         clearcoat: 0.85,
         clearcoatRoughness: 0.035,
         envMapIntensity: 1.1,
       },
-      'HYPE_METALLIC CARPAINT - grey': {
+      Wheel_Grey_Metallic: {
         color: [0.78, 0.83, 0.89],
         metalness: 1.0,
         roughness: 0.1,
         envMapIntensity: 1.15,
       },
-      'SATIN METALLIC CARPAINT - anthracite': {
+      Paint_Anthracite_Satin: {
         color: [0.006, 0.007, 0.01],
         metalness: 0.4,
         roughness: 0.22,
         envMapIntensity: 1.0,
       },
-      'GLASS - windshield': {
+      Glass_Canopy_Tinted: {
         color: [0.0004, 0.0006, 0.001], // 97.5% linear opacity (true ~95-98% dark tint after sRGB gamma)
         metalness: 0.06,
         roughness: 0.015,
         opacity: 0.975,
         envMapIntensity: 0.8,
       },
-      'odi_LIGHT_front_v1.1': {
+      Light_Front_LED: {
         emissiveIntensity: 4.5,
       },
-      'odi_LIGHT_rear_v1.1': {
+      Light_Rear_LED: {
         emissiveColor: [1.0, 0.005, 0.0],
         emissiveIntensity: 0.55, // Calm standby running light when flaps are closed
       },
@@ -562,15 +562,18 @@ let wheelTimeout = null;
 let activeCameraTween = null;
 
 // ============================================================================
-// Dual-Studio Fresnel Metallic Car-Paint Shader Hook
+// Dual-Studio Fresnel Metallic Car-Paint Shader Hook (Decal-Preserving!)
 //   uFresnelMode = 0.0 -> Exact v1 Dark Studio Blender Layer Weight curve
 //   uFresnelMode = 1.0 -> Light Studio sculpted metallic flop curve
+//   Preserves crisp baked decals via metalnessMap.b mask on Paint_ColumbiaBlue!
 // ============================================================================
-function attachBlenderFresnelPaint(material, initialBase, initialHighlight) {
+function attachBlenderFresnelPaint(material, initialBase, initialHighlight, initialMetalness, initialRoughness) {
   const uniforms = {
     uCarBaseColor: { value: new THREE.Color(...initialBase) },
     uCarHighlightTint: { value: new THREE.Color(...initialHighlight) },
     uFresnelMode: { value: 0.0 },
+    uCarMetalness: { value: initialMetalness },
+    uCarRoughness: { value: initialRoughness },
   };
   fresnelUniforms.set(material.name, uniforms);
 
@@ -578,6 +581,8 @@ function attachBlenderFresnelPaint(material, initialBase, initialHighlight) {
     shader.uniforms.uCarBaseColor = uniforms.uCarBaseColor;
     shader.uniforms.uCarHighlightTint = uniforms.uCarHighlightTint;
     shader.uniforms.uFresnelMode = uniforms.uFresnelMode;
+    shader.uniforms.uCarMetalness = uniforms.uCarMetalness;
+    shader.uniforms.uCarRoughness = uniforms.uCarRoughness;
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -585,30 +590,41 @@ function attachBlenderFresnelPaint(material, initialBase, initialHighlight) {
         `#include <common>
         uniform vec3 uCarBaseColor;
         uniform vec3 uCarHighlightTint;
-        uniform float uFresnelMode;`
+        uniform float uFresnelMode;
+        uniform float uCarMetalness;
+        uniform float uCarRoughness;`
       )
       .replace(
-        '#include <lights_fragment_begin>',
+        '#include <lights_physical_fragment>',
         `{
           float ndotv = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
-          // Mode 0 (Dark Studio v1): exact Blender Layer Weight (blend=0.5) -> ColorRamp(0.25..0.88 -> 0..0.48)
+          // Mode 0 (Dark Studio v1): exact Blender Layer Weight (blend=0.5) -> subtle metallic grazing flop
           float lwV1 = 1.0 - sqrt(ndotv);
-          float mixV1 = 0.48 * clamp((lwV1 - 0.25) / (0.88 - 0.25), 0.0, 1.0);
-          // Mode 1 (Light Studio): sculpted high-contrast metallic flop
+          float mixV1 = 0.24 * clamp((lwV1 - 0.30) / (0.88 - 0.30), 0.0, 1.0);
+          // Mode 1 (Light Studio): sculpted metallic flop
           float lwLight = 1.0 - pow(ndotv, 0.55);
-          float mixLight = 0.58 * smoothstep(0.28, 0.90, lwLight);
+          float mixLight = 0.30 * smoothstep(0.32, 0.90, lwLight);
           float mixFac = mix(mixV1, mixLight, uFresnelMode);
-          diffuseColor.rgb = mix(uCarBaseColor, uCarHighlightTint, mixFac);
+          vec3 fresnelPaint = mix(uCarBaseColor, uCarHighlightTint, mixFac);
+          #ifdef USE_METALNESSMAP
+            // Bare metallic paint has metalnessMap.b ~ 0.86; baked vinyl decals drop to ~ 0.04
+            float paintMask = smoothstep(0.08, 0.78, texture2D(metalnessMap, vMetalnessMapUv).b);
+            diffuseColor.rgb = mix(diffuseColor.rgb, fresnelPaint, paintMask);
+            metalnessFactor = mix(0.04, uCarMetalness, paintMask);
+            roughnessFactor = mix(0.30, uCarRoughness, paintMask);
+          #else
+            diffuseColor.rgb = fresnelPaint;
+          #endif
         }
-        #include <lights_fragment_begin>`
+        #include <lights_physical_fragment>`
       );
   };
-  material.customProgramCacheKey = () => `blender-fresnel-dual-${material.name}`;
+  material.customProgramCacheKey = () => `blender-fresnel-decal-v2-${material.name}`;
   material.needsUpdate = true;
 }
 
 // ============================================================================
-// Wheel-Arch Ambient Occlusion Shader for Tires (odi_TIRE_v1.004)
+// Wheel-Arch Ambient Occlusion Shader for Tires (Tyre_Rubber)
 // Deeply darkens the upper tire tread & sidewall tucked beneath the body shell!
 // ============================================================================
 function attachTireWheelArchAO(material) {
@@ -700,12 +716,23 @@ function applyStudio(studioName) {
       u.uCarBaseColor.value.setRGB(...cfg.base);
       u.uCarHighlightTint.value.setRGB(...cfg.highlight);
       u.uFresnelMode.value = profile.fresnelMode;
-      mat.color.setRGB(...cfg.base);
-    } else if (cfg.color) {
-      mat.color.setRGB(...cfg.color);
+      if (cfg.metalness !== undefined) u.uCarMetalness.value = cfg.metalness;
+      if (cfg.roughness !== undefined) u.uCarRoughness.value = cfg.roughness;
+      if (mat.map) {
+        // Keep texture multiplier pure white so baked decals stay bright & accurate
+        mat.color.setRGB(1, 1, 1);
+        mat.metalness = 1.0;
+        mat.roughness = 1.0;
+      } else {
+        mat.color.setRGB(...cfg.base);
+        if (cfg.metalness !== undefined) mat.metalness = cfg.metalness;
+        if (cfg.roughness !== undefined) mat.roughness = cfg.roughness;
+      }
+    } else {
+      if (cfg.color) mat.color.setRGB(...cfg.color);
+      if (cfg.metalness !== undefined) mat.metalness = cfg.metalness;
+      if (cfg.roughness !== undefined) mat.roughness = cfg.roughness;
     }
-    if (cfg.metalness !== undefined) mat.metalness = cfg.metalness;
-    if (cfg.roughness !== undefined) mat.roughness = cfg.roughness;
     if (cfg.clearcoat !== undefined && 'clearcoat' in mat) mat.clearcoat = cfg.clearcoat;
     if (cfg.clearcoatRoughness !== undefined && 'clearcoatRoughness' in mat) {
       mat.clearcoatRoughness = cfg.clearcoatRoughness;
@@ -763,8 +790,8 @@ function updateRearLampBloom(progress) {
   lastRearGlow = glow;
   const isDark = currentStudio === 'dark';
 
-  // 1. Standby -> airbrake surge on rear red LEDs (odi_LIGHT_rear_v1.1)
-  const rearLedMat = namedMaterials.get('odi_LIGHT_rear_v1.1');
+  // 1. Standby -> airbrake surge on rear red LEDs (Light_Rear_LED)
+  const rearLedMat = namedMaterials.get('Light_Rear_LED');
   if (rearLedMat) {
     if (isDark) {
       rearLedMat.color.setRGB(THREE.MathUtils.lerp(0.18, 0.85, glow), 0.0, 0.0);
@@ -785,8 +812,8 @@ function updateRearLampBloom(progress) {
     }
   }
 
-  // 2. Illuminate the outer translucent red lens housing (LIGHT LENS PLASTIC - red)
-  const rearLensMat = namedMaterials.get('LIGHT LENS PLASTIC - red');
+  // 2. Illuminate the outer translucent red lens housing (Light_Rear_Lens_Red)
+  const rearLensMat = namedMaterials.get('Light_Rear_Lens_Red');
   if (rearLensMat && rearLensMat.emissive) {
     rearLensMat.emissive.setRGB(1.0, 0.01, 0.002);
     rearLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.0, isDark ? 4.0 : 4.5, glow);
@@ -1088,6 +1115,7 @@ async function initAssets() {
     carRoot.position.set(-centerX, -trueMinY - 0.005, -centerZ);
 
     // Upgrade & catalog materials
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
     carRoot.traverse((child) => {
       if (!child.isMesh) return;
 
@@ -1099,22 +1127,28 @@ async function initAssets() {
         if (!mat) return;
         namedMaterials.set(mat.name, mat);
 
-        if (mat.name === 'odi_LIGHT_rear_v1.1' || mat.name === 'LIGHT LENS PLASTIC - red') {
+        // Max anisotropic filtering for razor-sharp oblique baked decals & 2K tyre tread normal map
+        for (const texKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
+          if (mat[texKey]) {
+            mat[texKey].anisotropy = maxAniso;
+          }
+        }
+
+        if (mat.name === 'Light_Rear_LED' || mat.name === 'Light_Rear_Lens_Red') {
           isRearLampMesh = true;
         }
 
-        // Attach high-contrast automotive Fresnel car paint shader
+        // Attach decal-preserving automotive Fresnel car paint shader
         if (
-          (mat.name === 'METALLIC CARPAINT - columbia blue' ||
-            mat.name === 'SATIN METALLIC CARPAINT - lava') &&
+          (mat.name === 'Paint_ColumbiaBlue' || mat.name === 'Paint_Lava_Satin') &&
           !fresnelUniforms.has(mat.name)
         ) {
           const prof = STUDIO_PROFILES.dark.materials[mat.name];
-          attachBlenderFresnelPaint(mat, prof.base, prof.highlight);
+          attachBlenderFresnelPaint(mat, prof.base, prof.highlight, prof.metalness, prof.roughness);
         }
 
         // Ultra-dark smoked automotive glass (97.5% linear opacity -> true 95-98% visual tint)
-        if (mat.name === 'GLASS - windshield' || mat.name === 'odi_GLASS_reflection_v1.1') {
+        if (mat.name === 'Glass_Canopy_Tinted') {
           isGlassMesh = true;
           mat.transparent = true;
           mat.opacity = 0.975;
@@ -1128,41 +1162,24 @@ async function initAssets() {
           if ('ior' in mat) mat.ior = 1.52;
           if ('reflectivity' in mat) mat.reflectivity = 1.0;
           mat.depthWrite = false;
-          mat.side = THREE.DoubleSide; // Preserve Blender doubleSided so side windows aren't backface-culled!
+          mat.side = THREE.DoubleSide;
           mat.needsUpdate = true;
         }
 
-        // Attach upper wheel-arch ambient occlusion to rubber tires
-        if (mat.name === 'odi_TIRE_v1.004' && !mat.userData._archAOApplied) {
+        // Attach upper wheel-arch ambient occlusion to rubber tires (keeps 2K tread normalMap & BaseColor AO!)
+        if (mat.name === 'Tyre_Rubber' && !mat.userData._archAOApplied) {
           mat.userData._archAOApplied = true;
-          mat.roughness = 0.68;
-          mat.envMapIntensity = 0.6;
+          mat.color.setRGB(0.76, 0.76, 0.8);
+          mat.roughness = 0.74;
+          mat.envMapIntensity = 0.45;
           attachTireWheelArchAO(mat);
         }
 
         // Translucent red tail lens
-        if (mat.name === 'LIGHT LENS PLASTIC - red') {
+        if (mat.name === 'Light_Rear_Lens_Red') {
           mat.transparent = true;
           mat.opacity = 0.58;
           mat.depthWrite = false;
-        }
-
-        // Prevent z-fighting on decals
-        if (
-          [
-            'CAUTION',
-            'RED_TRIANGLE',
-            'STEP AWAY',
-            'STEP AWAY.001',
-            'VISION GT',
-            'VX_POS_HORIZONTAL_RGB',
-            'Vauxhall-logo-1990-1024x768_02',
-          ].includes(mat.name)
-        ) {
-          mat.polygonOffset = true;
-          mat.polygonOffsetFactor = -1;
-          mat.polygonOffsetUnits = -1;
-          mat.roughness = 0.35;
         }
       });
 
@@ -1177,11 +1194,11 @@ async function initAssets() {
       // (handles both single-material and multi-material meshes cleanly!)
       if (Array.isArray(child.material)) {
         const hasAnyNonRear = child.material.some(
-          (m) => !m || (m.name !== 'odi_LIGHT_rear_v1.1' && m.name !== 'LIGHT LENS PLASTIC - red')
+          (m) => !m || (m.name !== 'Light_Rear_LED' && m.name !== 'Light_Rear_Lens_Red')
         );
         if (hasAnyNonRear) {
           const bloomOverride = child.material.map((m) =>
-            m && (m.name === 'odi_LIGHT_rear_v1.1' || m.name === 'LIGHT LENS PLASTIC - red')
+            m && (m.name === 'Light_Rear_LED' || m.name === 'Light_Rear_Lens_Red')
               ? m
               : blackOccluderMat
           );
